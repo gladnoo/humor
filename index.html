@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="pt-br" class="h-full">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
+  <title>Humor — Timeline</title>
+
+  <!-- PWA -->
+  <meta name="theme-color" content="#0a0b10"/>
+  <link rel="manifest" href="manifest.webmanifest"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Humor"/>
+  <link rel="apple-touch-icon" href="icons/icon-192.png"/>
+
+  <!-- Tailwind -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily:{sans:['Inter','ui-sans-serif','system-ui']},
+          colors:{bg:'#0a0b10',card:'#10131c',soft:'#151a28',line:'#20263e',fg:'#e8ecf7',mut:'#9ea6bc',acc:'#22c55e',acc2:'#06b6d4',danger:'#ef4444'},
+          boxShadow:{glass:'0 12px 30px rgba(0,0,0,.45)'},
+          borderRadius:{xl:'16px','2xl':'20px'},
+          keyframes:{
+            fadeUp:{'0%':{opacity:0,transform:'translateY(8px)'},'100%':{opacity:1,transform:'translateY(0)'}},
+            slideUp:{'0%':{transform:'translateY(100%)'},'100%':{transform:'translateY(0)'}},
+            pop:{'0%':{transform:'scale(.92)'},'100%':{transform:'scale(1)'}},
+            ripple:{'0%':{transform:'scale(0)',opacity:.35},'100%':{transform:'scale(1)',opacity:0}}
+          },
+          animation:{fadeUp:'fadeUp .22s ease-out both',slideUp:'slideUp .28s cubic-bezier(.2,.9,.2,1) both',pop:'pop .12s ease-out both'}
+        }
+      }
+    }
+  </script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;900&display=swap" rel="stylesheet"/>
+  <style>
+    .seg{padding:.42rem .7rem;border-radius:999px;font-weight:800;color:#e8ecf7;position:relative}
+    .segbar{position:absolute;left:0;bottom:-2px;height:2px;border-radius:999px;background:#22c55e;transition:transform .22s ease,width .22s ease}
+    .mood-btn{display:grid;place-items:center;gap:2px;padding:.6rem;border:1px solid #232945;border-radius:14px;background:#151a28;min-width:64px}
+    .mood-btn.active{outline:2px solid #22c55e40;background:#192036}
+    .mood-emoji{font-size:1.5rem}
+    .ripple{position:absolute;border-radius:999px;background:#fff}
+    .only-mobile{display:block}
+    @media (min-width:1200px){.only-mobile{display:none!important}}
+  </style>
+</head>
+<body class="h-full bg-bg text-fg font-sans antialiased">
+
+  <!-- HEADER -->
+  <header class="sticky top-0 z-30 border-b border-line/60 bg-bg/85 backdrop-blur-xl">
+    <div class="mx-auto max-w-[1280px] px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="size-7 rounded-md bg-gradient-to-tr from-acc to-acc2 shadow-inner"></div>
+        <div class="font-black tracking-tight text-lg">Humor</div>
+        <div id="today" class="text-sm text-mut ml-2"></div>
+      </div>
+
+      <!-- Segmentos com barra deslizante -->
+      <div class="relative flex items-center gap-1 rounded-full border border-line/70 bg-card/70 p-1">
+        <span id="segbar" class="segbar" style="width:44px; transform:translateX(8px)"></span>
+        <button class="seg" data-range="today">Hoje</button>
+        <button class="seg" data-range="7">7d</button>
+        <button class="seg" data-range="30">30d</button>
+        <button class="seg" data-range="all">Tudo</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- GRID -->
+  <main class="mx-auto max-w-[1280px] px-4 py-4 grid grid-cols-1 gap-4 xl:grid-cols-[260px_minmax(0,1fr)_300px]">
+
+    <!-- ESQUERDA (desktop) -->
+    <aside class="hidden xl:grid gap-4 animate-fadeUp">
+      <section class="rounded-2xl border border-line/60 bg-card/80 shadow-glass p-4">
+        <div class="text-sm text-mut">Visão rápida</div>
+        <div class="mt-3 grid grid-cols-3 gap-3">
+          <div class="rounded-xl border border-line/60 bg-soft/60 p-3 text-center">
+            <div id="insCount" class="text-xl font-black">0</div>
+            <div class="text-xs text-mut">registros</div>
+          </div>
+          <div class="rounded-xl border border-line/60 bg-soft/60 p-3 text-center">
+            <div id="insAvg" class="text-xl font-black">—</div>
+            <div class="text-xs text-mut">média</div>
+          </div>
+          <div class="rounded-xl border border-line/60 bg-soft/60 p-3 text-center">
+            <div id="insTop" class="text-xl font-black">—</div>
+            <div class="text-xs text-mut">mais comum</div>
+          </div>
+        </div>
+      </section>
+
+      <section class="rounded-2xl border border-line/60 bg-card/80 shadow-glass p-4">
+        <div class="text-sm text-mut mb-2">PWA</div>
+        <div id="installHint" class="inline-block text-sm text-mut">Pronto p/ instalar</div>
+      </section>
+    </aside>
+
+    <!-- CENTRO -->
+    <section class="grid gap-4">
+      <!-- RECENTES -->
+      <div class="rounded-2xl border border-line/60 bg-card/80 shadow-glass p-3 animate-fadeUp">
+        <div class="flex items-center justify-between mb-2">
+          <div class="font-black">Recentes</div>
+          <button id="openSheet" class="rounded-lg bg-acc/90 px-3 py-1.5 font-black text-bg active:translate-y-[1px]">+ Novo</button>
+        </div>
+        <div id="recentWrap" class="flex gap-2 overflow-x-auto"></div>
+      </div>
+
+      <!-- TIMELINE -->
+      <div class="rounded-2xl border border-line/60 bg-card/80 shadow-glass overflow-hidden animate-fadeUp">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-line/60">
+          <div class="font-black">Timeline</div>
+          <div id="currentRangeLabel" class="text-sm text-mut">Mostrando: Hoje</div>
+        </div>
+
+        <div id="empty" class="px-4 py-12 text-center hidden">
+          <div class="text-2xl mb-1">📝</div>
+          <div class="font-black">Sem registros</div>
+          <div class="text-sm text-mut">Toque em “+ Novo”.</div>
+        </div>
+
+        <div id="list" class="divide-y divide-line/60 max-h-[64vh] overflow-auto xl:max-h-[70vh]"></div>
+      </div>
+    </section>
+
+    <!-- DIREITA (desktop) -->
+    <aside class="hidden xl:block animate-fadeUp">
+      <section class="rounded-2xl border border-line/60 bg-card/80 shadow-glass p-4">
+        <div class="font-black mb-2">Semana</div>
+        <ul id="weekSummary" class="space-y-2 text-sm text-mut"></ul>
+      </section>
+    </aside>
+  </main>
+
+  <!-- FAB mobile -->
+  <button id="fab"
+    class="only-mobile fixed right-4 bottom-4 z-40 rounded-2xl bg-acc px-5 py-3 font-black text-bg shadow-glass active:translate-y-[1px]">
+    + Novo
+  </button>
+
+  <!-- SHEET -->
+  <div id="sheet" class="fixed inset-0 z-50 hidden">
+    <div id="sheetBack" class="absolute inset-0 bg-black/50"></div>
+    <div class="absolute inset-x-0 bottom-0 animate-slideUp rounded-t-2xl border border-line/60 bg-card shadow-glass p-4 pb-[calc(16px+env(safe-area-inset-bottom,0))]">
+      <div class="mx-auto max-w-[560px]">
+        <div class="flex items-center justify-between mb-2">
+          <div class="font-black">Novo registro</div>
+          <button id="closeSheet" class="text-mut">Fechar</button>
+        </div>
+
+        <div class="text-sm text-mut mb-1">Como vc tá?</div>
+        <div id="moods" class="flex gap-2 overflow-x-auto snap-x snap-mandatory pb-1"></div>
+
+        <div class="mt-3">
+          <div class="text-sm text-mut mb-1">Intensidade <b><span id="intVal">5</span>/10</b></div>
+          <input id="intensity" type="range" min="0" max="10" step="1" value="5" class="w-full accent-acc">
+        </div>
+
+        <div class="mt-3">
+          <div class="text-sm text-mut mb-1">Notas (opcional)</div>
+          <textarea id="notes" rows="4"
+            class="w-full rounded-xl border border-line/60 bg-soft/70 p-3 placeholder:text-mut/70 focus:outline-none focus:ring-2 focus:ring-acc"
+            placeholder="contexto, gatilhos, sensações…"></textarea>
+        </div>
+
+        <button id="saveBtn"
+          class="relative overflow-hidden mt-3 inline-flex items-center justify-center rounded-xl bg-acc px-4 py-3 font-black text-bg">
+          <span>Salvar</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

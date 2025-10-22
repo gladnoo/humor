@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terapeuta — Pacientes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script defer src="env.js"></script>
+  <script defer src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script defer src="auth.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100">
+  <header class="sticky top-0 z-10 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
+    <div class="mx-auto max-w-5xl px-4 py-3 flex items-center gap-3">
+      <div class="size-7 rounded-md bg-gradient-to-tr from-cyan-500 to-emerald-500"></div>
+      <h1 class="font-extrabold">Terapeuta</h1>
+      <div class="ml-auto flex items-center gap-2">
+        <select id="patientSelect" class="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2"></select>
+        <button id="logout" class="rounded-lg border border-slate-700 px-3 py-2">Sair</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-5xl px-4 py-6 grid grid-cols-1 gap-4 md:grid-cols-3">
+    <section class="md:col-span-1 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
+      <h2 class="font-bold mb-3">Resumo</h2>
+      <div class="grid grid-cols-3 gap-3">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-3 text-center">
+          <div id="statCount" class="text-xl font-extrabold">0</div><div class="text-xs text-slate-400">registros</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-3 text-center">
+          <div id="statAvg" class="text-xl font-extrabold">—</div><div class="text-xs text-slate-400">média</div>
+        </div>
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-3 text-center">
+          <div id="statTop" class="text-xl font-extrabold">—</div><div class="text-xs text-slate-400">mais comum</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="md:col-span-2 rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800">
+        <h2 class="font-bold">Registros</h2>
+        <span id="who" class="text-sm text-slate-400"></span>
+      </div>
+      <div id="list" class="divide-y divide-slate-800 max-h-[70vh] overflow-auto"></div>
+      <div id="empty" class="p-8 text-center text-slate-400 hidden">Sem registros.</div>
+    </section>
+  </main>
+
+  <script>
+    const select = document.getElementById('patientSelect');
+    const list   = document.getElementById('list');
+    const empty  = document.getElementById('empty');
+    const who    = document.getElementById('who');
+    const statC  = document.getElementById('statCount');
+    const statA  = document.getElementById('statAvg');
+    const statT  = document.getElementById('statTop');
+    const logout = document.getElementById('logout');
+
+    logout.onclick = async ()=>{ await supa.auth.signOut(); location.href='login-terapeuta.html'; };
+
+    const MOODS = {Alegria:'😄', Calma:'🙂', Neutro:'😐', Ansiedade:'😰', Tristeza:'😢', Raiva:'😠', Medo:'😨'};
+
+    // garante login e papel correto (não sobrescreve nome!)
+    (async ()=>{
+      const s = await getSession();
+      if(!s?.user){ location.href='login-terapeuta.html'; return; }
+      await ensureProfile(s.user.id, null, 'therapist'); // <— ajuste importante
+      await loadPatients();
+    })();
+
+    // =============== UMA SOLUÇÃO: 2 QUERIES ===============
+    async function loadPatients(){
+      const uid = (await getSession()).user.id;
+
+      // 1) buscar vínculos (ids de pacientes)
+      const { data: links, error: e1 } = await supa
+        .from('therapist_patients')
+        .select('patient_id')
+        .eq('therapist_id', uid);
+      if (e1) { console.error('links err', e1); return; }
+
+      const ids = (links || []).map(x => x.patient_id);
+
+      // monta placeholder
+      select.innerHTML = '';
+      select.append(new Option('Selecione um paciente…', '', true, true));
+
+      if (!ids.length) {
+        who.textContent = 'Sem pacientes vinculados ainda';
+        list.innerHTML = '';
+        empty.classList.remove('hidden');
+        statC.textContent = '0';
+        statA.textContent = '—';
+        statT.textContent = '—';
+        return;
+      }
+
+      // 2) buscar nomes na profiles (policy já corrigida permite)
+      const { data: profs, error: e2 } = await supa
+        .from('profiles')
+        .select('id, full_name')
+        .in('id', ids);
+      if (e2) { console.error('profiles err', e2); return; }
+
+      ids.forEach(id => {
+        const p = profs?.find(x => x.id === id);
+        const label = p?.full_name || `Paciente ${id.slice(0,8)}`;
+        select.append(new Option(label, id));
+      });
+
+      select.onchange = () =>
+        loadJournals(select.value, select.options[select.selectedIndex].text);
+    }
+
+    async function loadJournals(patientId, label){
+      if(!patientId){
+        list.innerHTML=''; empty.classList.remove('hidden'); who.textContent='';
+        statC.textContent='0'; statA.textContent='—'; statT.textContent='—';
+        return;
+      }
+      who.textContent = label;
+
+      const { data, error } = await supa
+        .from('journals')
+        .select('*')
+        .eq('user_id', patientId)
+        .order('ts', { ascending: false });
+
+      if (error) { console.error('journals err', error); return; }
+      renderList(data||[]);
+    }
+
+    function renderList(rows){
+      list.innerHTML='';
+      empty.classList.toggle('hidden', !!rows.length);
+
+      // stats
+      statC.textContent = rows.length;
+      statA.textContent = rows.length ? (rows.reduce((a,b)=>a+b.intensity,0)/rows.length).toFixed(1) : '—';
+      const freq = rows.reduce((m,r)=> (m[r.mood]=(m[r.mood]||0)+1, m), {});
+      const top  = Object.entries(freq).sort((a,b)=>b[1]-a[1])[0]?.[0] || '—';
+      statT.textContent = top;
+
+      rows.forEach(r=>{
+        const d=new Date(r.ts);
+        const el = document.createElement('div');
+        el.className='px-4 py-3 flex items-start gap-3';
+        el.innerHTML = `
+          <div class="text-2xl">${MOODS[r.mood]||'❓'}</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-bold">${r.mood}</div>
+            <div class="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-400">
+              <div class="h-1.5 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500" style="width:${Math.max(10, r.intensity*12)}px"></div>
+              <span>${d.toLocaleDateString('pt-BR')} ${d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} • ${r.intensity}/10</span>
+            </div>
+            <div class="mt-1 text-sm text-slate-400 break-words">${r.notes || '—'}</div>
+          </div>
+        `;
+        list.append(el);
+      });
+    }
+  </script>
+</body>
+</html>

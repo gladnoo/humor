@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Terapeuta — Entrar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 grid place-items-center">
+  <main class="w-[92%] max-w-[420px] rounded-2xl border border-slate-700 bg-slate-900/90 p-6 shadow-2xl">
+    <div class="mx-auto mb-5 size-14 rounded-xl bg-gradient-to-tr from-cyan-500 to-emerald-500 grid place-items-center text-2xl">🩺</div>
+    <h1 class="text-2xl font-extrabold">Terapeuta</h1>
+
+    <div class="mt-3 flex gap-2 text-sm">
+      <button id="tabLogin"    class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700">Entrar</button>
+      <button id="tabRegister" class="px-3 py-1 rounded-lg border border-slate-700">Cadastrar</button>
+    </div>
+
+    <div id="nameWrap" class="mt-4 hidden">
+      <label class="block text-sm">Nome completo</label>
+      <input id="fullName" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 focus:ring-2 focus:ring-cyan-400 outline-none" placeholder="Seu nome"/>
+    </div>
+
+    <div class="mt-4">
+      <label class="block text-sm">E-mail</label>
+      <input id="email" type="email" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-cyan-400" placeholder="terapeuta@clinica.com"/>
+    </div>
+
+    <div class="mt-4">
+      <label class="block text-sm">Senha</label>
+      <input id="password" type="password" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-cyan-400" placeholder="mín. 6 caracteres"/>
+    </div>
+    
+    <div class="mt-4">
+        <label class="block text-sm">Código da clínica</label>
+        <input id="clinicCode" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-cyan-400" placeholder="Ex: CLINICA-2025"/>
+    </div>
+
+
+    <button id="submitBtn" class="mt-5 w-full rounded-xl bg-cyan-500 px-4 py-3 font-bold text-white hover:brightness-110 active:scale-[.98] transition">
+      Entrar
+    </button>
+
+    <button id="forgot" class="mt-3 text-sm text-cyan-300 hover:underline">Esqueci minha senha</button>
+    <p id="msg" class="mt-2 text-sm text-slate-400"></p>
+
+    <button id="askAccess" class="mt-3 text-sm text-cyan-300 hover:underline">Quero acesso de terapeuta</button>
+    <p id="reqMsg" class="mt-1 text-xs text-slate-400"></p>
+
+
+    <!-- Banner de sessão ativa -->
+    <div id="sessionBanner" class="mt-4 hidden rounded-xl border border-slate-700 bg-slate-800/70 px-4 py-3 text-sm">
+      <div>Você já está logado como <span id="who"></span>.</div>
+      <div class="mt-2 flex gap-2">
+        <button id="continueBtn" class="rounded-lg bg-cyan-500 px-3 py-1.5 text-white font-bold">Continuar</button>
+        <button id="switchBtn" class="rounded-lg border border-slate-600 px-3 py-1.5">Trocar conta</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ORDEM IMPORTA -->
+  <script src="env.js"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+
+  <script>
+    const tabLogin    = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const nameWrap    = document.getElementById('nameWrap');
+    const fullName    = document.getElementById('fullName');
+    const email       = document.getElementById('email');
+    const password    = document.getElementById('password');
+    const submitBtn   = document.getElementById('submitBtn');
+    const forgot      = document.getElementById('forgot');
+    const msg         = document.getElementById('msg');
+
+    let mode = 'login';
+    function paint(){ 
+      tabLogin.className    = "px-3 py-1 rounded-lg "+(mode==='login'?"bg-slate-800 border border-slate-700":"border border-slate-700");
+      tabRegister.className = "px-3 py-1 rounded-lg "+(mode==='register'?"bg-slate-800 border border-slate-700":"border border-slate-700");
+      nameWrap.classList.toggle('hidden', mode!=='register');
+      submitBtn.textContent = mode==='login'?'Entrar':'Cadastrar';
+      msg.textContent='';
+    }
+    tabLogin.onclick=()=>{mode='login';paint()};
+    tabRegister.onclick=()=>{mode='register';paint()};
+    paint();
+
+    submitBtn.onclick = async ()=>{
+      msg.textContent='';
+      const mail = email.value.trim();
+      const pass = password.value;
+      if(!mail || !pass){ msg.textContent='Preenche e-mail e senha.'; return; }
+      try{
+        if(mode==='register'){
+          const name = fullName.value.trim();
+          if(!name){ msg.textContent='Falta o nome.'; return; }
+          await signUpWithPassword({ email: mail, password: pass, fullName: name, role: 'therapist' });
+          msg.textContent='Conta criada! Entrando…';
+        }else{
+          await signInWithPassword({ email: mail, password: pass });
+          msg.textContent='Entrando…';
+        }
+        location.href='terapeuta.html';
+      }catch(e){ msg.textContent='Erro: '+e.message; }
+    };
+
+    forgot.onclick = async ()=>{
+      const mail = email.value.trim();
+      if(!mail){ msg.textContent='Cola seu e-mail ali em cima.'; return; }
+      try{
+        await resetPassword(mail, location.origin + '/login-terapeuta.html');
+        msg.textContent='Te mandamos um e-mail pra redefinir.';
+      }catch(e){ msg.textContent='Erro: '+e.message; }
+    };
+
+    // Banner de sessão (sem auto-redirect)
+    const banner = document.getElementById('sessionBanner');
+    const who    = document.getElementById('who');
+    const cont   = document.getElementById('continueBtn');
+    const swtch  = document.getElementById('switchBtn');
+    (async () => {
+      const s = await getSession();
+      if (s?.user) {
+        who.textContent = s.user.email || 'conta ativa';
+        banner.classList.remove('hidden');
+        cont.onclick  = () => location.href = 'terapeuta.html';
+        swtch.onclick = async () => { await signOut(); banner.classList.add('hidden'); };
+      }
+    })();
+
+     const clinicCode = document.getElementById('clinicCode');
+
+  submitBtn.onclick = async ()=>{
+    msg.textContent='';
+    const mail = email.value.trim();
+    const pass = password.value;
+    const code = clinicCode.value.trim(); // <— novo
+    if(!mail || !pass){ msg.textContent='Preenche e-mail e senha.'; return; }
+
+    try{
+      if(mode==='register'){
+        const name = fullName.value.trim();
+        if(!name){ msg.textContent='Falta o nome.'; return; }
+        await signUpWithPassword({ email: mail, password: pass, fullName: name, role: 'patient' /* começa patient */ });
+      }else{
+        await signInWithPassword({ email: mail, password: pass });
+      }
+
+      // após logar/cadastrar, tenta "promover" pra therapist usando o código
+      const s = await getSession();
+      if (!s?.user) throw new Error('Sem sessão após login.');
+
+      if(!code){
+        msg.textContent = 'Falta o código da clínica pra virar terapeuta.';
+        return;
+      }
+
+      const { data: ok, error: rpcErr } = await supa.rpc('claim_therapist_invite', {
+        p_email: mail,
+        p_code: code,
+        p_user: s.user.id
+      });
+      if (rpcErr) throw rpcErr;
+
+      if (ok !== true) {
+        msg.textContent = 'Código inválido ou já usado.';
+        return;
+      }
+
+      // sucesso → vai pro painel
+      msg.textContent='Bem-vinda(o)!';
+      location.href='terapeuta.html';
+
+    }catch(e){ msg.textContent='Erro: '+e.message; }
+
+    const params = new URLSearchParams(location.search);
+    const preEmail = params.get('email');
+    const preCode  = params.get('code');
+    if (preEmail) email.value = preEmail;
+    if (preCode)  document.getElementById('clinicCode').value = preCode;
+
+  };
+
+  const askAccess = document.getElementById('askAccess');
+const reqMsg    = document.getElementById('reqMsg');
+
+askAccess.onclick = async () => {
+  reqMsg.textContent = '';
+  const mail = email.value.trim();
+  const name = fullName.value.trim() || null;
+
+  // precisa estar logado pra vincular o pedido ao user_id
+  try {
+    // se não estiver logado ainda, tenta login silencioso com os campos preenchidos
+    // (ou oriente o usuário a clicar "Entrar" antes)
+    const s0 = await getSession();
+    if (!s0?.user) {
+      msg.textContent = 'Faça login/cadastro e depois clique em "Quero acesso de terapeuta".';
+      return;
+    }
+    const s = await getSession();
+    const uid = s.user.id;
+
+    if(!mail){
+      reqMsg.textContent = 'Cola seu e-mail no campo antes de pedir acesso.';
+      return;
+    }
+
+    // cria/atualiza o pedido
+    const { data, error } = await supa.rpc('request_therapist_role', {
+      p_user: uid,
+      p_email: mail,
+      p_full_name: name
+    });
+    if (error) throw error;
+
+    reqMsg.textContent = 'Pedido enviado! Aguarde aprovação do admin.';
+  } catch (e) {
+    reqMsg.textContent = 'Erro ao enviar pedido: ' + e.message;
+  }
+};
+
+  
+  </script>
+</body>
+</html>

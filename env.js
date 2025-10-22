@@ -1,0 +1,3 @@
+
+window.__SUPABASE_URL__  = "https://ugoedxgwgsregkosdcxn.supabase.co";
+window.__SUPABASE_ANON__ = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InVnb2VkeGd3Z3NyZWdrb3NkY3huIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNDg3NzcsImV4cCI6MjA3NjcyNDc3N30.RUoFYzuLmBenqfLs1MMcOM5KVh8g6tc88vvuvFR0oP8";

@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paciente — Entrar</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 grid place-items-center">
+  <main class="w-[92%] max-w-[420px] rounded-2xl border border-slate-700 bg-slate-900/90 p-6 shadow-2xl">
+    <div class="mx-auto mb-5 size-14 rounded-xl bg-gradient-to-tr from-emerald-500 to-cyan-500 grid place-items-center text-2xl">🙂</div>
+    <h1 class="text-2xl font-extrabold">Paciente</h1>
+
+    <div class="mt-3 flex gap-2 text-sm">
+      <button id="tabLogin"    class="px-3 py-1 rounded-lg bg-slate-800 border border-slate-700">Entrar</button>
+      <button id="tabRegister" class="px-3 py-1 rounded-lg border border-slate-700">Cadastrar</button>
+    </div>
+
+    <div id="nameWrap" class="mt-4 hidden">
+      <label class="block text-sm">Nome completo</label>
+      <input id="fullName" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 focus:ring-2 focus:ring-emerald-400 outline-none" placeholder="Seu nome"/>
+    </div>
+
+    <div class="mt-4">
+      <label class="block text-sm">E-mail</label>
+      <input id="email" type="email" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-emerald-400" placeholder="voce@email.com"/>
+    </div>
+
+    <div class="mt-4">
+      <label class="block text-sm">Senha</label>
+      <input id="password" type="password" class="mt-1 w-full rounded-xl border border-slate-700 bg-slate-800 p-3 outline-none focus:ring-2 focus:ring-emerald-400" placeholder="mín. 6 caracteres"/>
+    </div>
+
+    <button id="submitBtn" class="mt-5 w-full rounded-xl bg-emerald-500 px-4 py-3 font-bold text-white hover:brightness-110 active:scale-[.98] transition">
+      Entrar
+    </button>
+
+    <button id="forgot" class="mt-3 text-sm text-emerald-300 hover:underline">Esqueci minha senha</button>
+    <p id="msg" class="mt-2 text-sm text-slate-400"></p>
+
+    <!-- Banner de sessão ativa -->
+    <div id="sessionBanner" class="mt-4 hidden rounded-xl border border-slate-700 bg-slate-800/70 px-4 py-3 text-sm">
+      <div>Você já está logado como <span id="who"></span>.</div>
+      <div class="mt-2 flex gap-2">
+        <button id="continueBtn" class="rounded-lg bg-emerald-500 px-3 py-1.5 text-white font-bold">Continuar</button>
+        <button id="switchBtn" class="rounded-lg border border-slate-600 px-3 py-1.5">Trocar conta</button>
+      </div>
+    </div>
+  </main>
+
+  <!-- ORDEM IMPORTA -->
+  <script src="env.js"></script>
+  <script src="https://unpkg.com/@supabase/supabase-js@2"></script>
+  <script src="auth.js"></script>
+
+  <script>
+    const tabLogin    = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const nameWrap    = document.getElementById('nameWrap');
+    const fullName    = document.getElementById('fullName');
+    const email       = document.getElementById('email');
+    const password    = document.getElementById('password');
+    const submitBtn   = document.getElementById('submitBtn');
+    const forgot      = document.getElementById('forgot');
+    const msg         = document.getElementById('msg');
+
+    let mode = 'login';
+
+    function paintTabs(){
+      tabLogin.className    = "px-3 py-1 rounded-lg " + (mode==='login'    ? "bg-slate-800 border border-slate-700" : "border border-slate-700");
+      tabRegister.className = "px-3 py-1 rounded-lg " + (mode==='register' ? "bg-slate-800 border border-slate-700" : "border border-slate-700");
+      nameWrap.classList.toggle('hidden', mode!=='register');
+      submitBtn.textContent = mode==='login' ? 'Entrar' : 'Cadastrar';
+      msg.textContent = '';
+    }
+    tabLogin.onclick    = ()=>{ mode='login'; paintTabs(); }
+    tabRegister.onclick = ()=>{ mode='register'; paintTabs(); }
+    paintTabs();
+
+    submitBtn.onclick = async ()=>{
+      msg.textContent='';
+      const mail = email.value.trim();
+      const pass = password.value;
+      if(!mail || !pass){ msg.textContent='Preenche e-mail e senha.'; return; }
+      try{
+        if(mode==='register'){
+          const name = fullName.value.trim();
+          if(!name){ msg.textContent='Falta o nome.'; return; }
+          await signUpWithPassword({ email: mail, password: pass, fullName: name, role: 'patient' });
+          msg.textContent='Conta criada! Entrando…';
+        }else{
+          await signInWithPassword({ email: mail, password: pass });
+          msg.textContent='Entrando…';
+        }
+        location.href='index.html';
+      }catch(e){ msg.textContent='Erro: '+e.message; }
+    };
+
+    forgot.onclick = async ()=>{
+      const mail = email.value.trim();
+      if(!mail){ msg.textContent='Cola seu e-mail ali em cima.'; return; }
+      try{
+        await resetPassword(mail, location.origin + '/login-paciente.html');
+        msg.textContent='Enviamos um e-mail pra redefinir a senha.';
+      }catch(e){ msg.textContent='Erro: '+e.message; }
+    };
+
+    // Banner de sessão (sem auto-redirect)
+    const banner = document.getElementById('sessionBanner');
+    const who    = document.getElementById('who');
+    const cont   = document.getElementById('continueBtn');
+    const swtch  = document.getElementById('switchBtn');
+    (async () => {
+      const s = await getSession();
+      if (s?.user) {
+        who.textContent = s.user.email || 'conta ativa';
+        banner.classList.remove('hidden');
+        cont.onclick  = () => location.href = 'index.html';
+        swtch.onclick = async () => { await signOut(); banner.classList.add('hidden'); };
+      }
+    })();
+
+    
+  </script>
+</body>
+</html>
